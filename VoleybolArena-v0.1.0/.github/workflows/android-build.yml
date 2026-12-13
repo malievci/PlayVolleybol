@@ -1,0 +1,55 @@
+name: Android APK Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.7 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Sürüm bilgisini oku
+        id: ver
+        run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Debug APK derle
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: APK'yı sürüm adıyla kopyala
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/VoleybolArena-v${{ steps.ver.outputs.version }}-build${{ github.run_number }}.apk"
+
+      - name: Artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoleybolArena-v${{ steps.ver.outputs.version }}-build${{ github.run_number }}
+          path: dist/*.apk
+
+      - name: Tag ise GitHub Release oluştur
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          name: VoleybolArena ${{ steps.ver.outputs.version }}
+          generate_release_notes: true
